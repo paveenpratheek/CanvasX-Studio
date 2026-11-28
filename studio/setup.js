@@ -13,7 +13,7 @@ import { Adb } from './firstrun.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, loadConfig, plugins, cliOf } from './config.js';
+import { ROOT, loadConfig, plugins, cliOf, canvasxDir } from './config.js';
 
 const results = [];
 const ok = (what, detail = '') => { results.push({ ok: true, what, detail }); console.log(`  ✓ ${what}${detail ? ` - ${detail}` : ''}`); };
@@ -46,8 +46,9 @@ async function main() {
   ok(`Node.js ${process.version}`);
 
   // The projects themselves.
-  const plugs = plugins(ROOT, loadConfig().projects);
-  const absent = () => [...Object.values(plugs).map(cliOf), path.join(ROOT, 'canvasx', 'index.html')].filter((f) => !fs.existsSync(f));
+  const { projects } = loadConfig();
+  const plugs = plugins(ROOT, projects);
+  const absent = () => [...Object.values(plugs).map(cliOf), path.join(canvasxDir(ROOT, projects), 'index.html')].filter((f) => !fs.existsSync(f));
   if (absent().length) {
     if (fs.existsSync(path.join(ROOT, '.git'))) {
       console.log('  Fetching NoteX, RAGX and CanvasX…');

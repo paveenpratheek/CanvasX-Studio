@@ -7,9 +7,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig, plugins, dataDirOf } from '../studio/config.js';
+import { loadConfig, plugins, dataDirOf, canvasxDir } from '../studio/config.js';
 import { ManagedEngine, engineSpecs } from '../studio/engines.js';
-import { writeNotexConfig } from '../studio/deps.js';
+import { writeNotexConfig, checkDeps } from '../studio/deps.js';
+import { missing } from '../studio/start.js';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-shared-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
@@ -38,6 +39,35 @@ test('studio.config.json can name the engines\' folders, their data and the page
   assert.equal(dataDirOf(plain, 'rag').dir, path.join(d, 'plugins', 'rag'));
   fs.writeFileSync(file, JSON.stringify({ projects: { notex: 'relative\\NoteX' } }));
   assert.throws(() => loadConfig({ file }), /projects\.notex .* must be a full path/);
+});
+
+test('studio.config.json can name the CanvasX to serve, so the studio runs the CanvasX being worked on (t-fe5fdb57af)', async (t) => {
+  const d = tmp(t);
+  const file = path.join(d, 'studio.config.json');
+  const own = path.join(d, 'Project CanvasX');
+  fs.writeFileSync(file, JSON.stringify({ projects: { canvasx: own } }));
+  const c = loadConfig({ file });
+  assert.equal(canvasxDir(d, c.projects), path.resolve(own));
+  // Without it, the submodule, as before.
+  assert.equal(canvasxDir(d, loadConfig({ file: path.join(d, 'none.json') }).projects), path.join(d, 'canvasx'));
+  assert.equal(canvasxDir(d), path.join(d, 'canvasx'));
+  fs.writeFileSync(file, JSON.stringify({ projects: { canvasx: 'relative\CanvasX' } }));
+  assert.throws(() => loadConfig({ file }), /projects\.canvasx .* must be a full path/);
+
+  // The start-up check and the setup's check look for CanvasX where it is served from.
+  const says = () => missing(d, c.projects).filter((m) => m.startsWith('CanvasX'));
+  assert.equal(says().length, 1);
+  fs.mkdirSync(path.join(d, 'canvasx'));
+  fs.writeFileSync(path.join(d, 'canvasx', 'index.html'), '');
+  assert.equal(says().length, 1, 'the submodule does not count when another CanvasX is named');
+  fs.mkdirSync(own);
+  fs.writeFileSync(path.join(own, 'index.html'), '');
+  assert.equal(says().length, 0);
+  const plugs = plugins(d, c.projects);
+  for (const p of Object.values(plugs)) { fs.mkdirSync(path.join(p.repo, 'engine'), { recursive: true }); fs.writeFileSync(path.join(p.repo, 'engine', 'cli.js'), ''); }
+  const deps = (canvasx) => checkDeps({ root: d, plugs, canvasx, nodeVersion: 'v24.1.0', check: async () => null, fetcher: async () => ({ ok: false }), agy: async () => null, platform: 'linux' });
+  assert.equal((await deps(own)).find((x) => x.id === 'projects').state, 'ok');
+  assert.equal((await deps(path.join(d, 'elsewhere'))).find((x) => x.id === 'projects').state, 'missing');
 });
 
 test('an engine already running is used as it is when it lets the studio in, and never stopped by the studio', async (t) => {

@@ -5,12 +5,14 @@
  *                        notex, canvasx, phone }, open, setup }
  *                        - setup is the first-run setup's progress
  *                        (t-2b5970444b), written by the studio itself
- *                        - projects { notex, rag }, engineData { notex, rag }
+ *                        - projects { notex, rag, canvasx }, engineData { notex, rag }
  *                        and engineOrigins: run NoteX and RAGX from other
  *                        folders, keep their data elsewhere, and let other
  *                        pages in - for a PC that also runs them in
  *                        ter-manager, so both share one NoteX and one RAGX
- *                        (t-5cb2f89c68)
+ *                        (t-5cb2f89c68); projects.canvasx serves CanvasX
+ *                        from its own repository rather than the submodule
+ *                        (t-fe5fdb57af)
  *
  * The data folder holds plugins/<id> for each engine, the layout
  * ter-manager gives its plugins, so RAGX finds NoteX's documents at
@@ -50,6 +52,9 @@ export function plugins(root = ROOT, projects = {}) {
     rag: { id: 'rag', label: 'RAGX', hint: 'Ask your files', repo: at('rag', 'ragx'), token: 'x-rag-token' },
   };
 }
+
+/* The CanvasX the studio serves: the folder studio.config.json names, or the submodule (t-fe5fdb57af). */
+export const canvasxDir = (root = ROOT, projects = {}) => (projects && projects.canvasx ? path.resolve(projects.canvasx) : path.join(root, 'canvasx'));
 
 export const pluginDir = (p) => path.join(p.repo, 'plugin');
 export const cliOf = (p) => path.join(p.repo, 'engine', 'cli.js');
@@ -91,16 +96,16 @@ export function loadConfig({ file = CONFIG_FILE, overrides = {} } = {}) {
   // Other addresses CanvasX is served from, beside the studio's own (t-08d48066f9).
   const extra = [...(Array.isArray(fromFile.canvasxOrigins) ? fromFile.canvasxOrigins : []), ...(overrides.canvasxOrigins || [])].map(origin);
   // Shared engines (t-5cb2f89c68): their folders, their data, and other pages they let in.
-  const paths = (o, what) => {
+  const paths = (o, what, ids = ['notex', 'rag']) => {
     const out = {};
-    for (const id of ['notex', 'rag']) {
+    for (const id of ids) {
       if (!o || o[id] == null) continue;
       if (!path.isAbsolute(String(o[id]))) throw new Error(`${what}.${id} in ${file} must be a full path, not ${JSON.stringify(o[id])}.`);
       out[id] = path.resolve(String(o[id]));
     }
     return out;
   };
-  const projects = paths(fromFile.projects, 'projects');
+  const projects = paths(fromFile.projects, 'projects', ['notex', 'rag', 'canvasx']);
   const engineData = paths(fromFile.engineData, 'engineData');
   const engineOrigins = [...new Set((Array.isArray(fromFile.engineOrigins) ? fromFile.engineOrigins : []).map(origin))];
   return { dataDir, ports, open: Boolean(open), file, setup, canvasxOrigins: [...new Set(extra)], projects, engineData, engineOrigins };

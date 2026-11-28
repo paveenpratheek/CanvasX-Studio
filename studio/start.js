@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOT, loadConfig, plugins, cliOf, pluginDir, saveConfigFile, dataDirOf, studioOrigins } from './config.js';
+import { ROOT, loadConfig, plugins, cliOf, pluginDir, saveConfigFile, dataDirOf, studioOrigins, canvasxDir } from './config.js';
 import { ManagedEngine, engineSpecs } from './engines.js';
 import { createStudioServer, createStaticServer, listen } from './host.js';
 import { FirstRun } from './firstrun.js';
@@ -59,7 +59,8 @@ export function missing(root = ROOT, projects = root === ROOT ? loadConfig().pro
   const plugs = plugins(root, projects);
   const out = [];
   for (const p of Object.values(plugs)) if (!fs.existsSync(cliOf(p))) out.push(`${p.label} is not here (${path.relative(root, p.repo)} is empty) - run: npm run setup`);
-  if (!fs.existsSync(path.join(root, 'canvasx', 'index.html'))) out.push('CanvasX is not here (canvasx is empty) - run: npm run setup');
+  const cx = canvasxDir(root, projects);
+  if (!fs.existsSync(path.join(cx, 'index.html'))) out.push(`CanvasX is not here (${path.relative(root, cx)} is empty) - run: npm run setup`);
   if (fs.existsSync(cliOf(plugs.rag)) && !fs.existsSync(path.join(plugs.rag.repo, 'node_modules', 'pdfjs-dist'))) out.push("RAGX's packages are not installed - run: npm run setup");
   return out;
 }
@@ -131,7 +132,8 @@ async function main() {
   const say = (s) => console.log(`  ${s}`);
   const firstRun = new FirstRun({ config, plugs, engines, log: say });
   const studio = createStudioServer({ config, plugs, engines, firstRun, log: say });
-  const canvasx = createStaticServer({ root: path.join(ROOT, 'canvasx'), port: config.ports.canvasx });
+  const cx = canvasxDir(ROOT, config.projects);
+  const canvasx = createStaticServer({ root: cx, port: config.ports.canvasx });
   await listen(studio.server, config.ports.studio, 'CanvasX Studio');
   // The CanvasX the user has open may be the one on this port (t-08d48066f9).
   let canvasxUp = false;
@@ -140,8 +142,8 @@ async function main() {
   }
   /* CanvasXP for the phone, built fresh from CanvasX each start (t-d4739a5f8f).
    * Only the phone needs it, so a port in use is said, not fatal. */
-  const xpBuilt = spawnSync(process.execPath, [path.join(ROOT, 'canvasx', 'xp', 'make.js')], { cwd: path.join(ROOT, 'canvasx'), encoding: 'utf8' });
-  const phone = createStaticServer({ root: path.join(ROOT, 'canvasx', 'xp', 'site'), port: config.ports.phone });
+  const xpBuilt = spawnSync(process.execPath, [path.join(cx, 'xp', 'make.js')], { cwd: cx, encoding: 'utf8' });
+  const phone = createStaticServer({ root: path.join(cx, 'xp', 'site'), port: config.ports.phone });
   let phoneUp = false;
   if (xpBuilt.status !== 0) say(`CanvasXP could not be built: ${(xpBuilt.stderr || xpBuilt.stdout || '').trim().split('\n').pop()}`);
   else {
