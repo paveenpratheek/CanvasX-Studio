@@ -16,7 +16,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ROOT, DEFAULTS, saveConfigFile, canvasxOrigins, NOTEX_CANVASX_ORIGINS, dataDirOf } from './config.js';
+import { ROOT, DEFAULTS, saveConfigFile, canvasxOrigins, NOTEX_CANVASX_ORIGINS, dataDirOf, canvasxDir } from './config.js';
 import { engineSpecs } from './engines.js';
 import { checkDeps, installSteps, Jobs, PLATFORMS, findAgy, writeNotexConfig, freshPath } from './deps.js';
 import { openTerminal } from './terminal.js';
@@ -256,7 +256,7 @@ export class FirstRun {
   /* ---------------------------------------------- dependencies, agent */
 
   async deps() {
-    const list = await this.check({ root: this.root, plugs: this.plugs });
+    const list = await this.check({ root: this.root, plugs: this.plugs, canvasx: canvasxDir(this.root, this.config.projects) });
     return { deps: list, jobs: this.jobs.all(), agent: this.setupState().agent || null };
   }
 

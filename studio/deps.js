@@ -136,7 +136,7 @@ export class Jobs {
 
 /* Every dependency: { id, label, group, state: ok|missing|optional,
  * detail, install?: true (the studio can), link?: its download page }. */
-export async function checkDeps({ root, plugs, nodeVersion = process.version, check = version, fetcher = fetch, agy = findAgy, platform = process.platform, launcher = registered }) {
+export async function checkDeps({ root, plugs, canvasx = path.join(root, 'canvasx'), nodeVersion = process.version, check = version, fetcher = fetch, agy = findAgy, platform = process.platform, launcher = registered }) {
   const out = [];
   const add = (d) => { out.push(d); return d; };
   freshPath(process.env, platform);
@@ -147,7 +147,7 @@ export async function checkDeps({ root, plugs, nodeVersion = process.version, ch
   const git = cloned ? await check('git') : null;
   if (cloned) add({ id: 'git', label: 'Git', group: 'pc', state: git ? 'ok' : 'missing', detail: git || 'fetches NoteX, RAGX and CanvasX, and their updates', link: LINKS.git });
 
-  const absent = [...Object.values(plugs).map(cliOf), path.join(root, 'canvasx', 'index.html')].filter((f) => !fs.existsSync(f));
+  const absent = [...Object.values(plugs).map(cliOf), path.join(canvasx, 'index.html')].filter((f) => !fs.existsSync(f));
   add({ id: 'projects', label: 'NoteX, RAGX and CanvasX', group: 'studio', state: absent.length ? 'missing' : 'ok',
     detail: absent.length ? (fs.existsSync(path.join(root, '.git')) ? 'not fetched yet' : 'not here - clone CanvasX Studio with git clone --recursive') : 'here', install: Boolean(absent.length && git && fs.existsSync(path.join(root, '.git'))) });
   const ragx = plugs.rag.repo;
