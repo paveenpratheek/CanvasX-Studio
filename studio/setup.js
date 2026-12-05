@@ -3,8 +3,8 @@
  *
  *   node studio/setup.js [--no-pull]
  *
- * Done here: the three projects fetched (git submodules), RAGX's packages
- * installed, each page told where its engine is, the embedding model
+ * Done here: the three projects fetched (git submodules), RAGX's and NoteX's
+ * packages installed, each page told where its engine is, the embedding model
  * pulled into Ollama. Only checked: the agents, which need the user's own
  * sign-in - Claude Code and Google Antigravity.
  */
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadConfig, plugins, cliOf, canvasxDir } from './config.js';
+import { npmInstallArgs, packageTargets } from './deps.js';
 
 const results = [];
 const ok = (what, detail = '') => { results.push({ ok: true, what, detail }); console.log(`  ✓ ${what}${detail ? ` - ${detail}` : ''}`); };
@@ -58,12 +59,14 @@ async function main() {
   if (absent().length) { no('NoteX, RAGX and CanvasX', 'clone this repository with: git clone --recursive <url> (a ZIP download leaves them out)'); return finish(); }
   ok('NoteX, RAGX and CanvasX are here');
 
-  // RAGX's packages: the PDF reader and the canvas it draws figures on.
-  if (fs.existsSync(path.join(plugs.rag.repo, 'node_modules', 'pdfjs-dist'))) ok("RAGX's packages are installed");
-  else {
-    console.log("  Installing RAGX's packages…");
-    const r = run('npm', [fs.existsSync(path.join(plugs.rag.repo, 'package-lock.json')) ? 'ci' : 'install', '--no-audit', '--no-fund'], { cwd: plugs.rag.repo, show: true });
-    if (r.code === 0) ok("RAGX's packages are installed"); else { no("RAGX's packages", `npm could not install them - run npm install in ${plugs.rag.repo}`); }
+  // The engines' packages: RAGX's PDF reader/figure canvas and NoteX's Yjs.
+  for (const p of packageTargets(plugs)) {
+    const what = `${p.label}'s packages`;
+    if (p.installed) { ok(`${what} are installed`); continue; }
+    console.log(`  Installing ${what}…`);
+    const r = run('npm', npmInstallArgs(p.repo), { cwd: p.repo, show: true });
+    if (r.code === 0) ok(`${what} are installed`);
+    else no(what, `npm could not install them - run npm install in ${p.repo}`);
   }
 
   // Each page learns where its engine is.

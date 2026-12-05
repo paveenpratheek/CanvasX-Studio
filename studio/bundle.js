@@ -13,6 +13,7 @@
  *                        uncommitted, ignored or private - no runtime.json,
  *                        no local.json, no studio.config.json - goes in
  *   ragx/node_modules    RAGX's packages, installed for Windows x64
+ *   notex/node_modules   NoteX's packages (Yjs), installed for Windows x64
  *   CanvasX Studio.cmd   starts it with the bundled node and opens CanvasX
  *
  * Not in it: the agents (Claude Code, Antigravity) and Ollama, which need
@@ -27,6 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './config.js';
+import { PLUGIN_PACKAGES, npmInstallArgs } from './deps.js';
 
 export const NAME = 'CanvasX Studio';
 /* Windows' own tar (bsdtar), which unpacks and writes zip and takes E:\ as a
@@ -129,6 +131,16 @@ async function fetchNode(version, cache) {
   return unpacked;
 }
 
+/* Install production npm dependencies for each bundled engine that declares them. */
+export function installBundlePackages(out, { exec = run, exists = fs.existsSync, log = say } = {}) {
+  for (const p of PLUGIN_PACKAGES) {
+    const dir = path.join(out, p.dir);
+    if (!exists(path.join(dir, 'package.json'))) continue;
+    log(`Installing ${p.label}'s packages for Windows x64…`);
+    exec('npm', npmInstallArgs(dir, { omitDev: true }), { cwd: dir });
+  }
+}
+
 export async function bundle({ version = process.version, outRoot = path.join(ROOT, 'dist'), zip = true } = {}) {
   if (process.platform !== 'win32') throw new Error('The portable bundle is built on Windows, for Windows x64.');
   const out = path.join(outRoot, NAME);
@@ -140,9 +152,7 @@ export async function bundle({ version = process.version, outRoot = path.join(RO
 
   exportCode(out, cache);
 
-  say("Installing RAGX's packages for Windows x64…");
-  const ragx = path.join(out, 'ragx');
-  run('npm', [fs.existsSync(path.join(ragx, 'package-lock.json')) ? 'ci' : 'install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: ragx });
+  installBundlePackages(out);
 
   const node = await fetchNode(version, cache);
   fs.mkdirSync(path.join(out, 'node'), { recursive: true });

@@ -17,6 +17,7 @@ import { ROOT, loadConfig, plugins, cliOf, pluginDir, saveConfigFile, dataDirOf,
 import { ManagedEngine, engineSpecs } from './engines.js';
 import { createStudioServer, createStaticServer, listen } from './host.js';
 import { FirstRun } from './firstrun.js';
+import { packageTargets } from './deps.js';
 
 export function parseArgs(argv) {
   const o = { ports: {} };
@@ -61,7 +62,7 @@ export function missing(root = ROOT, projects = root === ROOT ? loadConfig().pro
   for (const p of Object.values(plugs)) if (!fs.existsSync(cliOf(p))) out.push(`${p.label} is not here (${path.relative(root, p.repo)} is empty) - run: npm run setup`);
   const cx = canvasxDir(root, projects);
   if (!fs.existsSync(path.join(cx, 'index.html'))) out.push(`CanvasX is not here (${path.relative(root, cx)} is empty) - run: npm run setup`);
-  if (fs.existsSync(cliOf(plugs.rag)) && !fs.existsSync(path.join(plugs.rag.repo, 'node_modules', 'pdfjs-dist'))) out.push("RAGX's packages are not installed - run: npm run setup");
+  for (const p of packageTargets(plugs)) if (fs.existsSync(cliOf(plugs[p.id])) && !p.installed) out.push(`${p.label}'s packages are not installed - run: npm run setup`);
   return out;
 }
 

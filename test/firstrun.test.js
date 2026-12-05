@@ -11,6 +11,7 @@ import { loadConfig, plugins, saveConfigFile } from '../studio/config.js';
 import { createStudioServer, listen } from '../studio/host.js';
 import { FirstRun, parseDevices, parseFound, relayAllowed, pickFolder, adbCandidates, SetupError } from '../studio/firstrun.js';
 import { checkDeps, installSteps, Jobs, LINKS, PLATFORMS } from '../studio/deps.js';
+import { missing } from '../studio/start.js';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-first-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
@@ -166,6 +167,8 @@ test('the dependencies: each checked, the studio\'s own installable, the program
   // RAGX and NoteX here: the packages and the pages can be installed; Ollama installed but stopped can be started.
   for (const p of Object.values(plugs)) { fs.mkdirSync(path.join(p.repo, 'engine'), { recursive: true }); fs.writeFileSync(path.join(p.repo, 'engine', 'cli.js'), ''); fs.mkdirSync(path.join(p.repo, 'plugin'), { recursive: true }); }
   fs.writeFileSync(path.join(plugs.rag.repo, 'package.json'), '{}');
+  fs.writeFileSync(path.join(plugs.notex.repo, 'package.json'), '{}');
+  fs.writeFileSync(path.join(plugs.notex.repo, 'package-lock.json'), '{}');
   fs.mkdirSync(path.join(d, 'canvasx'));
   fs.writeFileSync(path.join(d, 'canvasx', 'index.html'), '');
   fs.writeFileSync(path.join(plugs.notex.repo, 'plugin', 'local.json'), JSON.stringify({ repo: plugs.notex.repo }));
@@ -182,7 +185,24 @@ test('the dependencies: each checked, the studio\'s own installable, the program
   assert.equal(list.find((x) => x.id === 'agy').state, 'ok');
 
   assert.deepEqual(installSteps('projects', { root: d, plugs }).steps, [['git', ['submodule', 'update', '--init', '--recursive'], d]]);
-  assert.equal(installSteps('packages', { root: d, plugs }).steps[0][1][0], 'install');
+  assert.deepEqual(installSteps('packages', { root: d, plugs }).steps.map((s) => [s[1][0], s[2]]), [
+    ['install', plugs.rag.repo],
+    ['ci', plugs.notex.repo],
+  ]);
+  assert.equal(missing(d).length, 2);
+
+  // With only RAGX's packages installed, NoteX's yjs still shows missing and only NoteX runs.
+  fs.mkdirSync(path.join(plugs.rag.repo, 'node_modules', 'pdfjs-dist'), { recursive: true });
+  list = await checkDeps({ root: d, plugs, nodeVersion: 'v24.1.0', check, fetcher: async () => ({ ok: false }), agy: async () => 'agy', platform: 'linux' });
+  assert.equal(list.find((x) => x.id === 'packages').state, 'missing');
+  assert.match(list.find((x) => x.id === 'packages').detail, /^NoteX:/);
+  assert.deepEqual(installSteps('packages', { root: d, plugs }).steps.map((s) => [s[1][0], s[2]]), [['ci', plugs.notex.repo]]);
+  assert.deepEqual(missing(d), ["NoteX's packages are not installed - run: npm run setup"]);
+
+  fs.mkdirSync(path.join(plugs.notex.repo, 'node_modules', 'yjs'), { recursive: true });
+  list = await checkDeps({ root: d, plugs, nodeVersion: 'v24.1.0', check, fetcher: async () => ({ ok: false }), agy: async () => 'agy', platform: 'linux' });
+  assert.equal(list.find((x) => x.id === 'packages').state, 'ok');
+  assert.deepEqual(missing(d), []);
   assert.equal(installSteps('ollama', { root: d, plugs }).detach, true);
   assert.equal(installSteps('git', { root: d, plugs }), null);
 });

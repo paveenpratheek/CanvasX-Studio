@@ -31,14 +31,14 @@ npm run setup
 npm start
 ```
 
-- **`npm run setup`** (optional) does the same checks and installs in the terminal: it fetches the projects, installs RAGX's packages, and downloads the embedding model into Ollama. It then checks for Claude Code and Antigravity and tells you plainly what is still missing. You can run it again at any time.
+- **`npm run setup`** (optional) does the same checks and installs in the terminal: it fetches the projects, installs RAGX's and NoteX's packages, and downloads the embedding model into Ollama. It then checks for Claude Code and Antigravity and tells you plainly what is still missing. You can run it again at any time.
 - **`npm start`** opens the studio in your browser at `http://127.0.0.1:7075`. On the first run the engines wait for the setup screen; after that they start with it. **Ctrl+C** in that terminal stops everything.
 
 ### The first time
 
 The studio opens on a setup screen and walks you through:
 
-1. **Check:** what CanvasX Studio needs on this PC. What it owns - NoteX, RAGX and CanvasX, RAGX's packages, each page's link to its engine - it installs with **Install**, and it starts Ollama if Ollama is installed but stopped. Node.js, Git and Antigravity come from their own sites, each with a **Get** link. Ollama and Claude Code have an **Install** button too: it runs their own one-line installer in a terminal window you can watch. The list updates by itself once something is installed. On Windows, **Start from CanvasX** registers a `canvasx-studio://` link for your Windows account only, so CanvasX's **Start the server** can start the studio.
+1. **Check:** what CanvasX Studio needs on this PC. What it owns - NoteX, RAGX and CanvasX, RAGX's and NoteX's packages, each page's link to its engine - it installs with **Install**, and it starts Ollama if Ollama is installed but stopped. Node.js, Git and Antigravity come from their own sites, each with a **Get** link. Ollama and Claude Code have an **Install** button too: it runs their own one-line installer in a terminal window you can watch. The list updates by itself once something is installed. On Windows, **Start from CanvasX** registers a `canvasx-studio://` link for your Windows account only, so CanvasX's **Start the server** can start the studio.
 2. **Agent:** choose **Claude Code** or **Google Antigravity**. Only that one is set up: NoteX's default model and RAGX's agent are set to it. If it is not installed, **Install Claude Code** runs its installer (Antigravity has a download link), and the screen notices once it is there. **Sign in…** opens a terminal running it, where you sign in once with your own account.
 3. **Start NoteX and RAGX.**
 4. **Folders:** one for your canvases, one for RAGX's and NoteX's files. **Browse…** opens your computer's own folder picker.
@@ -82,7 +82,7 @@ npm run bundle
 This makes `dist/CanvasX Studio/` and `dist/CanvasX Studio-win-x64.zip`. Inside the folder:
 - `node/node.exe`: the official Node.js runtime, downloaded from nodejs.org and checked against its published SHA-256.
 - The code as committed, from git: CanvasX Studio, NoteX, RAGX and CanvasX. Nothing uncommitted or private goes in.
-- RAGX's packages, already installed.
+- RAGX's and NoteX's packages, already installed.
 - **`CanvasX Studio.cmd`**: double-click it to start. The first time, the setup opens; after that, CanvasX does.
 
 They unzip it anywhere and double-click `CanvasX Studio.cmd`, with no Node.js, Git or npm to install. The agents (Claude Code or Antigravity, signed in with their own account) and Ollama still need installing; the setup offers to do that. Windows may say the file is from the internet: **More info**, then **Run anyway**.

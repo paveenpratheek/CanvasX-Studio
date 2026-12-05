@@ -2,8 +2,8 @@
  * each dependency checked, and what the studio owns installed when the user
  * presses Install.
  *
- *   installed here     the three projects (git submodules), RAGX's packages
- *                      (npm ci), each page's local.json (plugin-setup),
+ *   installed here     the three projects (git submodules), RAGX's and NoteX's
+ *                      packages (npm ci), each page's local.json (plugin-setup),
  *                      Ollama started (ollama serve)
  *   checked, linked    Git, Node.js, Ollama itself, Claude Code, Google
  *                      Antigravity - each a program the user installs from
@@ -25,6 +25,26 @@ export const LINKS = Object.freeze({
   claude: 'https://claude.com/claude-code',
   agy: 'https://antigravity.google',
 });
+
+/* npm packages each engine carries: marker module inside node_modules and what it is for. */
+export const PLUGIN_PACKAGES = Object.freeze([
+  { id: 'rag', dir: 'ragx', label: 'RAGX', marker: 'pdfjs-dist', what: 'the PDF reader and the canvas it draws figures on' },
+  { id: 'notex', dir: 'notex', label: 'NoteX', marker: 'yjs', what: 'the shared document for live editing' },
+]);
+
+/* npm ci when a lock file sits beside package.json, otherwise npm install. */
+export function npmInstallArgs(dir, { omitDev = false } = {}) {
+  const cmd = fs.existsSync(path.join(dir, 'package-lock.json')) ? 'ci' : 'install';
+  return omitDev ? [cmd, '--omit=dev', '--no-audit', '--no-fund'] : [cmd, '--no-audit', '--no-fund'];
+}
+
+/* Engines whose package.json is present, with whether their marker package is installed. */
+export function packageTargets(plugs) {
+  return PLUGIN_PACKAGES
+    .map((p) => ({ ...p, repo: plugs[p.id] && plugs[p.id].repo }))
+    .filter((p) => p.repo && fs.existsSync(path.join(p.repo, 'package.json')))
+    .map((p) => ({ ...p, installed: fs.existsSync(path.join(p.repo, 'node_modules', p.marker)) }));
+}
 
 /* The two agent platforms: the program each runs, NoteX's default model for
  * it, and RAGX's agent id (t-621a165092). */
@@ -150,9 +170,13 @@ export async function checkDeps({ root, plugs, canvasx = path.join(root, 'canvas
   const absent = [...Object.values(plugs).map(cliOf), path.join(canvasx, 'index.html')].filter((f) => !fs.existsSync(f));
   add({ id: 'projects', label: 'NoteX, RAGX and CanvasX', group: 'studio', state: absent.length ? 'missing' : 'ok',
     detail: absent.length ? (fs.existsSync(path.join(root, '.git')) ? 'not fetched yet' : 'not here - clone CanvasX Studio with git clone --recursive') : 'here', install: Boolean(absent.length && git && fs.existsSync(path.join(root, '.git'))) });
-  const ragx = plugs.rag.repo;
-  const pkgs = fs.existsSync(path.join(ragx, 'node_modules', 'pdfjs-dist'));
-  add({ id: 'packages', label: "RAGX's packages", group: 'studio', state: pkgs ? 'ok' : 'missing', detail: pkgs ? 'installed' : 'the PDF reader and the canvas it draws figures on', install: !pkgs && fs.existsSync(path.join(ragx, 'package.json')) });
+  const targets = packageTargets(plugs);
+  const missingPkgs = targets.filter((p) => !p.installed);
+  const pkgsOk = targets.length > 0 && missingPkgs.length === 0;
+  const pkgsDetail = pkgsOk ? 'installed'
+    : missingPkgs.length ? missingPkgs.map((p) => `${p.label}: ${p.what}`).join('; ')
+      : "RAGX's PDF reader and NoteX's shared document";
+  add({ id: 'packages', label: 'RAGX and NoteX packages', group: 'studio', state: pkgsOk ? 'ok' : 'missing', detail: pkgsDetail, install: missingPkgs.length > 0 });
   const pages = Object.values(plugs).filter((p) => !pageKnowsEngine(p));
   add({ id: 'pages', label: 'NoteX and RAGX pages', group: 'studio', state: pages.length ? 'missing' : 'ok', detail: pages.length ? `${pages.map((p) => p.label).join(' and ')} not told where ${pages.length === 1 ? 'its engine is' : 'their engines are'}` : 'each knows its engine', install: pages.length > 0 && pages.every((p) => fs.existsSync(cliOf(p))) });
 
@@ -181,8 +205,10 @@ export function installSteps(id, { root, plugs }) {
   switch (id) {
     case 'projects': return { steps: [['git', ['submodule', 'update', '--init', '--recursive'], root]] };
     case 'packages': {
-      const ragx = plugs.rag.repo;
-      return { steps: [['npm', [fs.existsSync(path.join(ragx, 'package-lock.json')) ? 'ci' : 'install', '--no-audit', '--no-fund'], ragx]] };
+      const targets = packageTargets(plugs);
+      const todo = targets.filter((p) => !p.installed);
+      const list = todo.length ? todo : targets;
+      return { steps: list.map((p) => ['npm', npmInstallArgs(p.repo), p.repo]) };
     }
     case 'pages': return { steps: Object.values(plugs).map((p) => [node, [cliOf(p), 'plugin-setup'], p.repo]) };
     case 'ollama': return { steps: [['ollama', ['serve'], root]], detach: true };

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { installer, installSteps, knownBins, freshPath, checkDeps } from '../studio/deps.js';
-import { launcherText, readmeText, nodeZipName, nodeBase } from '../studio/bundle.js';
+import { launcherText, readmeText, nodeZipName, nodeBase, installBundlePackages } from '../studio/bundle.js';
 import { plugins } from '../studio/config.js';
 import { parseArgs } from '../studio/start.js';
 
@@ -52,4 +52,21 @@ test('the portable bundle: its launcher, its note, the Node.js it fetches', () =
   assert.equal(nodeZipName('v24.18.0'), 'node-v24.18.0-win-x64.zip');
   assert.equal(nodeBase('v24.18.0'), 'https://nodejs.org/dist/v24.18.0');
   assert.equal(parseArgs(['--open-canvasx']).openCanvasx, true);
+});
+
+test('the portable bundle installs production packages for both RAGX and NoteX', (t) => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-bundle-pkgs-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(out, 'ragx'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'ragx', 'package.json'), '{}');
+  fs.writeFileSync(path.join(out, 'ragx', 'package-lock.json'), '{}');
+  fs.mkdirSync(path.join(out, 'notex'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'notex', 'package.json'), '{}');
+  fs.writeFileSync(path.join(out, 'notex', 'package-lock.json'), '{}');
+  const ran = [];
+  installBundlePackages(out, { exec: (cmd, args, opts) => ran.push([cmd, args, opts.cwd]), log: () => {} });
+  assert.deepEqual(ran, [
+    ['npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], path.join(out, 'ragx')],
+    ['npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], path.join(out, 'notex')],
+  ]);
 });
